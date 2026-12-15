@@ -39,17 +39,21 @@ start_date = max(automation_start, target_date - timedelta(days=30))
 client = NaverClient(settings)
 any_failed = False
 jobs = []
-current = start_date
-while current <= target_date:
+dates = [target_date] + [start_date + timedelta(days=i) for i in range((target_date - start_date).days)]
+for current in dates:
     day = current.isoformat()
     final = final_by_date.get(day, set())
     targets = all_keywords - final
     if not targets:
-        current += timedelta(days=1)
         continue
 
     started = datetime.now(timezone.utc).isoformat()
-    rows = client.collect_day(day, keywords, targets)
+    try:
+        rows = client.collect_day(day, keywords, targets)
+    except Exception as exc:
+        any_failed = True
+        print(json.dumps({"targetDate": day, "status": "FAILED", "errorType": type(exc).__name__, "httpStatus": getattr(getattr(exc, "response", None), "status_code", None)}, ensure_ascii=False))
+        continue
     if current < target_date:
         for row in rows:
             if row.get("status") == "FINAL":
@@ -64,9 +68,10 @@ while current <= target_date:
     jobs.append(job)
     print(json.dumps(job, ensure_ascii=False))
     any_failed = any_failed or bool(failed_count)
-    current += timedelta(days=1)
-    if current <= target_date:
-        time.sleep(2)
+    for row in rows:
+        if row.get("status") != "FINAL":
+            print(json.dumps({"targetDate": day, "keyword": row.get("keyword"), "error": row.get("error")}, ensure_ascii=False))
+    time.sleep(2)
 
 if not jobs:
     print(json.dumps({"status": "SKIPPED", "targetDate": target, "message": "전일까지 모두 확정됨"}, ensure_ascii=False))

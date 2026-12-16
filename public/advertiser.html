@@ -940,6 +940,33 @@
     .weekly-comment-driver { color: #34485f; }
     .weekly-comment-empty { padding: 14px; color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; font-size: 11px; }
     .table-scroll { overflow: auto; max-height: 620px; border: 1px solid var(--line); border-radius: 13px; }
+    /* Keep the daily report in one compact, fully expanded table. */
+    #dailyView { position: relative; }
+    #dailyView .minimal-top-actions { position: absolute; top: 24px; right: max(28px, calc((100% - 1456px) / 2)); width: auto; margin: 0; }
+    #dailyView .daily-close-button { width: 34px; height: 34px; }
+    #dailyView .daily-view-main { padding-top: 12px; padding-bottom: 12px; }
+    #dailyView .dashboard-intro { min-height: 0; margin-bottom: 9px; padding: 12px 58px 12px 20px; border-radius: 16px; }
+    #dailyView .dashboard-intro-title { font-size: clamp(20px, 2.2vw, 27px); margin-top: 4px; }
+    #dailyView .dashboard-intro-desc { margin-top: 4px; }
+    #dailyView .dashboard-intro-badge { padding: 2px 7px; }
+    #dailyView .daily-control-panel { padding: 7px 12px; margin-bottom: 9px; gap: 8px; }
+    #dailyView .daily-type-button { min-height: 29px; }
+    #dailyView .daily-week-select { min-height: 34px; }
+    #dailyView .daily-panel { padding: 10px 14px 12px; }
+    #dailyView .panel-head { margin-bottom: 8px; }
+    #dailyView .table-scroll { max-height: none; overflow-x: auto; overflow-y: visible; }
+    #dailyView .daily-table { min-width: 780px; table-layout: fixed; }
+    #dailyView .daily-table th, #dailyView .daily-table td { min-width: 0; padding: clamp(2px, calc((100vh - 680px) / 44), 5px) 10px; line-height: 15px; }
+    #dailyView .daily-table th:first-child, #dailyView .daily-table td:first-child { width: 25%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+    #dailyView .daily-table th { padding-block: 5px; }
+    #dailyView .daily-day-head { gap: 0; }
+    #dailyView .footer { margin: 9px 0 0; }
+    .representative-trends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .representative-trend { min-width: 0; padding: 12px 10px 4px; border: 1px solid var(--line); border-radius: 12px; }
+    .representative-trend h3 { margin: 0 0 4px 7px; font-size: 14px; color: var(--ink); }
+    .representative-trend h3 span { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--series-color); }
+    @media (max-width: 850px) { .representative-trends { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 620px) { #dailyView .minimal-top-actions { right: 19px; } #dailyView .daily-table th, #dailyView .daily-table td { padding-block: 5px; } }
     table { width: 100%; min-width: 1500px; border-collapse: separate; border-spacing: 0; font-size: 12px; }
     th, td { padding: 11px 12px; text-align: right; border-bottom: 1px solid #e7edf3; white-space: nowrap; }
     th {
@@ -1194,7 +1221,7 @@
           <div class="landing-copy">
             <div class="landing-badge">NAVER TREND ANALYTICS</div>
             <h1 class="landing-title" id="landingTitle">네이버 키워드<span>트렌드 대시보드</span></h1>
-            <p class="landing-description">브랜드·비브랜드 38개 키워드의 일별·월별 검색 쿼리와 최근 8주 추이, 주차별 성과를 확인하세요.</p>
+            <p class="landing-description">브랜드·비브랜드 38개 키워드의 일별·월별 검색 쿼리와 대표 키워드 추이, 주차별 성과를 확인하세요.</p>
             <p class="landing-note">일자별 월~일 조회 · 월별 데이터 2022~2026년 · 최근 8주 및 전주·4주 전 비교</p>
             <button class="landing-cta" id="openDashboardBtn" type="button"><span aria-hidden="true">▥</span> 대시보드 보기</button>
             <div><a class="landing-raw-link internal-only" id="rawSheetLink" href="/dashboard.html" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">↗</span> 네이버 API 데이터 상태</a></div>
@@ -1234,7 +1261,7 @@
         <div class="dashboard-intro-content">
           <div class="dashboard-intro-badge">NAVER TREND INTELLIGENCE</div>
           <h1 class="dashboard-intro-title" id="dashboardIntroTitle">네이버 키워드 트렌드 모니터링 대시보드</h1>
-          <p class="dashboard-intro-desc">삼성화재 브랜드·비브랜드 키워드의 일별·월별 쿼리와 최근 8주 추이, 주차별 성과를 확인할 수 있습니다.</p>
+          <p class="dashboard-intro-desc">삼성화재 브랜드·비브랜드 키워드의 일별·월별 쿼리와 대표 키워드 추이, 주차별 성과를 확인할 수 있습니다.</p>
         </div>
       </section>
       <section class="dashboard-control" id="performance-report" aria-label="보고서 기준일과 필터">
@@ -1311,13 +1338,20 @@
         <article class="panel">
           <div class="panel-head">
             <div>
-              <h2 class="panel-title">최근 8주 쿼리 추이</h2>
-              <div class="panel-desc">브랜드·비브랜드 주차별 합계</div>
+              <h2 class="panel-title">대표 키워드 쿼리 추이</h2>
+              <div class="panel-desc">최근 8주 · 월~일 쿼리 합계(건) · 키워드별 개별 Y축 · 미완성 주차 제외</div>
             </div>
             <span class="pill blue">주간</span>
           </div>
-          <div class="chart-wrap" id="lineChartWrap">
-            <canvas id="lineChart" width="900" height="280" aria-label="최근 8주 쿼리 추이 차트"></canvas>
+          <div class="representative-trends" id="lineChartWrap">
+            <section class="representative-trend" style="--series-color:#f28b45">
+              <h3><span></span>삼성화재</h3>
+              <canvas id="brandTrendChart" width="600" height="280" role="img" aria-label="삼성화재 주간 쿼리 추이"></canvas>
+            </section>
+            <section class="representative-trend" style="--series-color:#20b9c8">
+              <h3><span></span>자동차보험</h3>
+              <canvas id="nonbrandTrendChart" width="600" height="280" role="img" aria-label="자동차보험 주간 쿼리 추이"></canvas>
+            </section>
           </div>
         </article>
       </section>
@@ -2455,90 +2489,102 @@
           ctx.bezierCurveTo(control1.x, control1.y, control2.x, control2.y, next.x, next.y);
         }
       }
-      function renderLineChart(reportDate) {
-        const wrap = $("#lineChartWrap");
-        const canvas = $("#lineChart");
-        const oldEmpty = wrap.querySelector(".empty-state");
-        if (oldEmpty) oldEmpty.remove();
-        canvas.style.display = records.length ? "block" : "none";
-        if (!records.length || !reportDate) {
-          wrap.insertAdjacentHTML("beforeend", `<div class="empty-state">CSV를 업로드하면 브랜드와 비브랜드의<br />주차별 추이가 표시됩니다.</div>`);
-          return;
-        }
-        const dates = [...new Set(records.map(item => item.date))]
-          .filter(date => date <= reportDate && isoToDate(date).getDay() === 0)
-          .sort()
-          .slice(-8);
-        const filteredTypes = weeklyFilter === "all" ? ["nonbrand", "brand"] : [weeklyFilter];
-        const series = filteredTypes.map(type => ({
-          type,
-          name: type === "brand" ? "브랜드" : "비브랜드",
-          color: type === "brand" ? "#f28b45" : "#20b9c8",
-          values: dates.map(date => records.reduce((sum, item) => item.type === type && item.date === date ? sum + item.value : sum, 0))
+      function representativeWeeklySeries(reportDate) {
+        const dates = reportDate ? Array.from({ length: 8 }, (_, index) => shiftDate(reportDate, (index - 7) * 7)) : [];
+        const keywords = [
+          { type: "brand", keyword: "삼성화재", color: "#f28b45", selector: "#brandTrendChart" },
+          { type: "nonbrand", keyword: "자동차보험", color: "#20b9c8", selector: "#nonbrandTrendChart" }
+        ];
+        const daily = new Map(records.filter(record => record.granularity === "daily" && keywords.some(item => item.type === record.type && item.keyword === record.keyword))
+          .map(record => [`${record.type}|${record.keyword}|${record.date}`, record.value]));
+        return keywords.map(item => ({
+          ...item, dates,
+          values: dates.map(end => {
+            const values = getDailyWeekDates(shiftDate(end, -6)).map(date => {
+              const key = `${item.type}|${item.keyword}|${date}`;
+              return daily.has(key) ? daily.get(key) : getWorkbookDailyValue(item.type, item.keyword, date);
+            });
+            return values.every(Number.isFinite) ? values.reduce((sum, value) => sum + value, 0) : null;
+          })
         }));
-        const { ctx, width, height } = setupCanvas(canvas);
-        const pad = { left: 54, right: 22, top: 22, bottom: 66 };
-        const plotW = width - pad.left - pad.right;
-        const plotH = height - pad.top - pad.bottom;
-        const max = Math.max(1, ...series.flatMap(item => item.values)) * 1.12;
-        ctx.clearRect(0, 0, width, height);
-        ctx.font = "10px Pretendard, sans-serif";
-        ctx.fillStyle = "#7c8998";
-        ctx.strokeStyle = "#e4ebf1";
-        ctx.lineWidth = 1;
-        for (let i = 0; i <= 4; i++) {
-          const y = pad.top + plotH * i / 4;
-          ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(width - pad.right, y); ctx.stroke();
-          const label = compactNumber(max * (4 - i) / 4);
-          ctx.fillText(label, 4, y + 3);
-        }
-        dates.forEach((date, index) => {
-          const x = pad.left + (plotW * index / Math.max(1, dates.length - 1));
-          const role = date === reportDate
-            ? { label: "금주", color: "#1d6fe8" }
-            : date === shiftDate(reportDate, -7)
-              ? { label: "전주", color: "#0e9eaa" }
-              : date === shiftDate(reportDate, -28)
-                ? { label: "전월", color: "#ed7a32" }
-                : null;
-          ctx.fillStyle = role ? "#35475c" : "#7c8998";
-          ctx.font = role ? "800 10px Pretendard, sans-serif" : "10px Pretendard, sans-serif";
-          ctx.textAlign = index === 0 ? "left" : index === dates.length - 1 ? "right" : "center";
-          ctx.fillText(displayDate(shiftDate(date, -6)), x, height - 34);
-          if (role) {
-            const pillWidth = 42;
-            const pillHeight = 20;
-            const pillCenterX = Math.min(width - pillWidth / 2 - 4, Math.max(pillWidth / 2 + 4, x));
-            ctx.fillStyle = role.color;
-            fillRoundedRect(ctx, pillCenterX - pillWidth / 2, height - 25, pillWidth, pillHeight, 10);
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "950 11px Pretendard, sans-serif";
+      }
+      function representativeAxis(values) {
+        const low = Math.min(...values);
+        const high = Math.max(...values);
+        const range = Math.max(high - low, high * 0.05, 4);
+        const rawStep = range * 1.25 / 4;
+        const magnitude = 10 ** Math.floor(Math.log10(rawStep));
+        const step = Math.max(1, ([1, 2, 2.5, 5, 10].find(n => n * magnitude >= rawStep) || 10) * magnitude);
+        const min = Math.max(0, Math.floor((low - range * 0.12) / step) * step);
+        return { min, max: Math.max(min + 4 * step, Math.ceil((high + range * 0.12) / step) * step), step };
+      }
+      function renderLineChart(reportDate) {
+        representativeWeeklySeries(reportDate).forEach(item => {
+          const canvas = $(item.selector);
+          if (!canvas || !canvas.getBoundingClientRect().width) return;
+          const { ctx, width, height } = setupCanvas(canvas);
+          const available = item.values.filter(Number.isFinite);
+          ctx.clearRect(0, 0, width, height);
+          canvas.setAttribute("aria-label", `${item.keyword} 최근 8주 주간 쿼리: ${item.dates.map((date, index) => `${displayDate(shiftDate(date, -6))} 주차 ${Number.isFinite(item.values[index]) ? fmt.format(item.values[index]) + "건" : "미완성"}`).join(", ")}`);
+          if (!available.length) {
+            ctx.font = "12px Pretendard, sans-serif";
+            ctx.fillStyle = "#697789";
             ctx.textAlign = "center";
-            ctx.fillText(role.label, pillCenterX, height - 10);
+            ctx.fillText("확정된 주차 데이터가 없습니다.", width / 2, height / 2);
+            return;
           }
-        });
-        ctx.textAlign = "left";
-        series.forEach(item => {
+          const axis = representativeAxis(available);
+          const pad = { left: 58, right: 35, top: 26, bottom: 43 };
+          const plotW = width - pad.left - pad.right;
+          const plotH = height - pad.top - pad.bottom;
+          const pointX = index => pad.left + plotW * index / Math.max(1, item.dates.length - 1);
+          const pointY = value => pad.top + plotH * (axis.max - value) / (axis.max - axis.min);
+          ctx.font = "10px Pretendard, sans-serif";
+          ctx.textAlign = "right";
+          ctx.strokeStyle = "#e4ebf1";
+          ctx.fillStyle = "#697789";
+          ctx.lineWidth = 1;
+          for (let tick = axis.min; tick <= axis.max + axis.step / 100; tick += axis.step) {
+            const y = pointY(tick);
+            ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(width - pad.right, y); ctx.stroke();
+            ctx.fillText(fmt.format(tick), pad.left - 7, y + 3);
+          }
+          const points = item.values.map((value, index) => Number.isFinite(value) ? { x: pointX(index), y: pointY(value), value } : null);
           ctx.strokeStyle = item.color;
-          ctx.lineWidth = 2.6;
+          ctx.lineWidth = 2.5;
           ctx.lineJoin = "round";
           ctx.lineCap = "round";
-          const points = item.values.map((value, index) => ({
-            x: pad.left + plotW * index / Math.max(1, dates.length - 1),
-            y: pad.top + plotH - (value / max * plotH)
-          }));
           ctx.beginPath();
-          traceSmoothLine(ctx, points);
+          let previous = null;
+          points.forEach(point => {
+            if (!point) { previous = null; return; }
+            if (previous) ctx.lineTo(point.x, point.y); else ctx.moveTo(point.x, point.y);
+            previous = point;
+          });
           ctx.stroke();
-        });
-        let legendX = pad.left;
-        series.forEach(item => {
-          ctx.fillStyle = item.color;
-          ctx.fillRect(legendX, 4, 18, 3);
-          ctx.fillStyle = "#59697a";
-          ctx.font = "11px Pretendard, sans-serif";
-          ctx.fillText(item.name, legendX + 24, 8);
-          legendX += 78;
+          const showAllValues = plotW / 7 >= 49;
+          const lastIndex = points.findLastIndex(Boolean);
+          points.forEach((point, index) => {
+            const label = displayDate(shiftDate(item.dates[index], -6));
+            ctx.textAlign = "center";
+            ctx.font = "10px Pretendard, sans-serif";
+            ctx.fillStyle = index === item.dates.length - 1 ? "#24394e" : "#697789";
+            const role = index === 7 ? "금주" : index === 6 ? "전주" : index === 3 ? "4주 전" : "";
+            if (showAllValues || index % 2 === 0 && index < 6 || index === 7) ctx.fillText(label, pointX(index), height - 25);
+            if (role && (showAllValues || index === 7)) {
+              ctx.font = "bold 9px Pretendard, sans-serif";
+              ctx.fillStyle = index === 7 ? "#1769e0" : index === 6 ? "#0e9eaa" : "#d86b24";
+              ctx.fillText(role, pointX(index), height - 10);
+            }
+            if (!point) return;
+            ctx.beginPath(); ctx.arc(point.x, point.y, 3.2, 0, Math.PI * 2);
+            ctx.fillStyle = item.color; ctx.fill();
+            if (showAllValues || index === 0 || index === lastIndex) {
+              ctx.font = "bold 10px Pretendard, sans-serif";
+              ctx.fillStyle = "#25384a";
+              ctx.fillText(fmt.format(point.value), point.x, point.y - 9);
+            }
+          });
         });
       }
       function compactNumber(value) {

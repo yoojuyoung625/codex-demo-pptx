@@ -1361,6 +1361,7 @@
           <div>
             <h2 class="panel-title">키워드별 주차 성과 비교</h2>
             <div class="panel-desc">기준 주차 vs 직전 주차 · 기준 주차 vs 4주 전 동일 요일 구간 · NAVER API 데이터 갱신 시 코멘트 자동 재계산</div>
+            <div class="panel-desc monthly-source-note" id="weeklyDataStatus" role="status">확정 데이터 확인 중…</div>
           </div>
           <div class="table-tools">
             <div class="segmented" role="group" aria-label="주차 성과 키워드 유형">
@@ -1608,6 +1609,7 @@
       const indexFmt = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
       let records = [];
+      let historyUpdatedAt = "";
       let nonbrandIndexRecordsRef = null;
       let nonbrandIndexDailyRecordMap = new Map();
       const nonbrandAnnualIndexBaseCache = new Map();
@@ -2669,6 +2671,11 @@
       }
       function refreshAll(preferredDate = "", preferredYear = "") {
         const reportDate = syncReportDateOptions(preferredDate);
+        const latestDate = records.reduce((latest, item) => item.date > latest ? item.date : latest, "");
+        const dataStatus = $("#weeklyDataStatus");
+        if (dataStatus) dataStatus.textContent = latestDate
+          ? `확정 데이터 최신일: ${latestDate} · 주차 비교 기준: ${reportDate ? shiftDate(reportDate, -6) + " ~ " + reportDate : "—"} (월~일)${$("#dashboardSnapshot") ? " · HTML 저장본" : ""}`
+          : "확정 데이터를 불러오지 못했습니다.";
         const year = syncMonthlyYearOptions(preferredYear);
         reportRows = buildReportRows(reportDate);
         monthlyRows = buildMonthlyRows(year);
@@ -2785,6 +2792,24 @@
       function exportHtmlDashboard() {
         const exportedDocument = document.documentElement.cloneNode(true);
         exportedDocument.querySelectorAll(".internal-only").forEach(element => element.remove());
+        if (!records.length) return showToast("데이터를 불러온 후 HTML을 저장해 주세요.", true);
+        exportedDocument.querySelector("#dashboardSnapshot")?.remove();
+        const snapshot = exportedDocument.ownerDocument.createElement("script");
+        snapshot.id = "dashboardSnapshot";
+        snapshot.type = "application/json";
+        snapshot.textContent = JSON.stringify({
+          keywordConfig,
+          updatedAt: historyUpdatedAt,
+          records: records.filter(item => item.granularity === "daily").map(item => ({
+            type: item.type, keyword: item.keyword, date: item.date, status: "FINAL",
+            estimatedQuery: item.value,
+            calculationMode: item.source === "NAVER API 백필" ? "BACKFILL_CURRENT_SNAPSHOT" : "DAILY_FINAL",
+            finalizedAt: item.importedAt
+          }))
+        }).replace(/</g, "\\u003c");
+        exportedDocument.querySelector("head").appendChild(snapshot);
+        // Start from the dashboard, with all reports rebuilt from the embedded snapshot.
+        exportedDocument.querySelectorAll(".portal-view").forEach(view => view.classList.toggle("active", view.id === "dashboardView"));
         const html = `<!DOCTYPE html>\n${exportedDocument.outerHTML}`;
         const today = dateToIso(new Date()).replace(/-/g, "");
         downloadText(`(마인드노크) 네이버 브랜드_비브랜드 쿼리 트렌드_${today}.html`, html, "text/html;charset=utf-8");
@@ -2942,10 +2967,17 @@
 
       async function loadApiData({ silent = false } = {}) {
         try {
-          const historyUrl = IS_STATIC_SITE ? "./history.json" : "/api/history";
-          const response = await fetch(historyUrl, { cache: "no-store" });
-          if (!response.ok) throw new Error(`API 데이터 조회 실패 (${response.status})`);
-          const payload = await response.json();
+          const embedded = $("#dashboardSnapshot");
+          let payload;
+          if (embedded) {
+            payload = JSON.parse(embedded.textContent);
+          } else {
+            const historyUrl = IS_STATIC_SITE ? "./history.json" : "/api/history";
+            const response = await fetch(historyUrl, { cache: "no-store" });
+            if (!response.ok) throw new Error(`API 데이터 조회 실패 (${response.status})`);
+            payload = await response.json();
+          }
+          historyUpdatedAt = payload.updatedAt || "";
           keywordConfig = payload.keywordConfig || { nonbrand: [...DEFAULT_NONBRAND], brand: [...DEFAULT_BRAND] };
           records = (payload.records || []).filter(item => item.status === "FINAL").map(item => ({
             type: item.type,
@@ -2968,7 +3000,6 @@
           refreshAll(latestDate || undefined);
           if (!silent) showToast(`NAVER API 확정 데이터 ${records.length.toLocaleString("ko-KR")}건을 불러왔습니다.`);
         } catch (error) {
-          records = [];
           refreshAll();
           showToast(error.message || "API 데이터를 불러오지 못했습니다.", true);
         }

@@ -27,9 +27,10 @@ async function build(){
  if(!id||!secret){feed[k]={error:'뉴스 API 미설정'};continue}
  try{
  const days=await collect(k)
+ console.log("News API OK",k,Object.keys(days).length,"dates")
  for(const d in days)days[d]=days[d].slice(0,20)
  feed[k]={days,oldest:Object.keys(days).sort()[0]}
- }catch(e){console.warn('::warning::News request failed',k);feed[k]={error:'뉴스 갱신 실패'}}
+ }catch(e){console.warn('::warning::News request failed',k,Number(e.message)||"network/format");feed[k]={error:'뉴스 갱신 실패'}}
  }
  const path='public/advertiser.html'
  const panel="<section class=\"panel\" style=\"padding:22px;margin:16px 0;line-height:1.65\">\n<h2 class=\"panel-title\">급등락 날짜별 뉴스</h2>\n<div style=\"font-size:14px;color:#475569\">검색 뉴스 · 매일 배포 시 갱신　|　전주 같은 요일 대비\n<select id=\"newsLimit\" style=\"padding:5px\"><option>5</option><option>10</option><option>20</option><option>30</option><option>50</option><option>0</option></select>% 이상 변동　·　최근 조회 범위 밖은 당일 검색 링크 이용 · 비교값이 없거나 전주가 0인 날 제외</div>\n<div id=\"newsDates\" style=\"display:flex;gap:8px;flex-wrap:wrap;margin:14px 0\"></div>\n<div id=\"newsReport\" style=\"font-size:14px;overflow-wrap:anywhere\"></div>\n</section>"
@@ -68,6 +69,54 @@ async function build(){
  const items=feed[k]?.days?.[d]||[],error=feed[k]?.error,oldest=feed[k]?.oldest
  try{
  status.textContent=(error||('최근 검색 결과 최대 1,000건 중 날짜별 최대 20건'+(oldest?' · 가장 이른 날짜 '+oldest:'')))+' | 당일 수집 기사 '+items.length+'건 · 기사와 쿼리 변동의 인과관계는 확인이 필요합니다.'
+ if(pct<0){
+  const card=add('div','')
+  card.style.cssText='background:#f1f6fd;border-radius:12px;padding:14px 18px;margin:12px 0;color:#183659'
+  add('strong','하락 배경 추정 · 전주 같은 요일 비교',card)
+  const i=getDailyWeekDates(week).indexOf(d)
+  function compare(type,pattern,label){
+   const before=new Map(buildDailyRows(type,shiftDate(week,-7)).map(r=>[r.keyword,r.values[i]]))
+   const changes=[]
+   for(const row of buildDailyRows(type,week)){
+    const a=before.get(row.keyword),b=row.values[i]
+    if(row.keyword!==k&&pattern.test(row.keyword)&&Number.isFinite(a)&&a>0&&Number.isFinite(b))changes.push(100*(b-a)/a)
+   }
+   const n=changes.length
+   if(!n)return null
+   changes.sort((a,b)=>a-b)
+   const median=(changes[Math.floor(n/2)]+changes[Math.floor((n-1)/2)])/2
+   const down=changes.filter(x=>x<0).length
+   add('div',label+' '+n+'개 중 '+down+'개 하락 · 중앙값 '+(median>0?'+':'')+median.toFixed(1)+'%',card)
+   return n>=3?{median,broad:down/n>=0.6&&median<=-3}:null
+  }
+  const market=compare('nonbrand',/자동차|자차보험|차보험/,'자동차보험 관련 검색어')
+  const brand=k==='삼성화재'?compare('brand',/삼성|애니카/,'삼성 보험상품 관련 검색어'):null
+  compare('brand',/현대해상|DB손해|KB손해|메리츠|한화손해|동부화재|롯데손해|AXA/i,'타사 관련 검색어')
+  const base=brand||market
+  let msg=!base?'비교할 검색어가 부족해 하락 범위를 판단하기 어렵습니다.':
+   base.broad?(brand?'삼성 보험상품 검색도 고르게 줄었습니다.':'관련 검색도 함께 줄어 시장 전반의 관심 둔화 가능성이 있습니다.') :
+   pct<base.median-3?(brand?'상품 검색보다 회사명 검색이 더 크게 줄어 보험 외 이슈의 영향도 살펴볼 만합니다.':'대표 검색어의 하락폭이 커서 시장 전체의 하락으로 보기는 어렵습니다.'):'관련 검색 흐름만으로 뚜렷한 원인을 구분하기 어렵습니다.'
+  if(brand&&market?.broad)msg+=' 자동차보험 관련 검색도 전반적으로 감소했습니다.'
+  add('div',msg,card)
+  const topics=[
+   ['배구',/배구|블루팡스|V.?리그|세트스코어|스파이크/i],
+   ['주가·실적',/주가|증시|증권|배당|목표가|코스피|자사주|순이익|실적/],
+   ['보험료·제도',/보험료|손해율|금감원|금융위|약관|의무보험|경상환자/],
+   ['상품·광고',/다이렉트|특약|할인|광고|캠페인|이벤트|출시/],
+   ['사고·보상',/사고|보상|침수|폭설|보험금/]]
+  const last=shiftDate(d,-7),past=feed[k]?.days?.[last]||[]
+  const groups=list=>topics.map(([name,re])=>({name,hits:list.filter(a=>re.test(a.t+' '+a.s))})).filter(g=>g.hits.length).sort((a,b)=>b.hits.length-a.hits.length)
+  const now=groups(items),prior=groups(past)
+  for(const [label,groupsForDay] of [['당일',now],['전주',prior]]){
+   for(const g of groupsForDay.slice(0,2)){
+    const line=add('div',label+' · '+g.name+'　',card)
+    link(g.hits[0].t,g.hits[0].u,line)
+   }
+  }
+  const faded=prior.find(g=>g.hits.length>=2&&!now.some(n=>n.name===g.name))
+  add('div',faded&&items.length?'전주 '+faded.name+' 보도로 높아진 관심이 잦아든 기저효과일 수 있습니다.':!past.length||!items.length?'두 날짜의 기사 표본이 부족해 뉴스 영향은 판단을 보류합니다.':'보도 주제만으로 검색 감소 원인을 특정하기 어렵습니다.',card)
+  add('small','등록된 검색어와 수집 기사 표본 기준 · 시장 전체 통계나 실제 주가 변동을 의미하지 않습니다.',card)
+ }
  if(!items.length){add('div','위 당일 검색 링크로 과거 기사까지 확인하세요.');return}
  const words=new Map()
  for(const {t} of items)for(const w of new Set(t.match(/[가-힣]{2,}/g)||[]))if(!w.includes(k)&&!['포토','영상','종합','단독','기자'].includes(w))words.set(w,(words.get(w)||0)+1)

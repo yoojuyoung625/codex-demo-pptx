@@ -3,9 +3,27 @@ const newsSettings={keywords:[['nonbrand','자동차보험'],['brand','삼성화
 const fs=require('node:fs')
 const id=process.env.NAVER_NEWS_CLIENT_ID,secret=process.env.NAVER_NEWS_CLIENT_SECRET
 function clean(s){return s.replace(/<[^>]*>/g,'').replaceAll('&quot;','"').replaceAll('&amp;','&').replaceAll('&lt;','<').replaceAll('&gt;','>')}
+// Reserve at most 20 calls per first attempt. Include a day of overlap at month boundaries.
+let remaining=20
+async function withinBudget(){
+ if(!process.env.GITHUB_ACTIONS)return true
+ if(process.env.GITHUB_RUN_ATTEMPT!=='1')return false
+ const start=new Date(Date.now()+9*3600000)
+ start.setUTCDate(1)
+ start.setUTCHours(-33,0,0,0)
+ const url=new URL('https://api.github.com/repos/'+process.env.GITHUB_REPOSITORY+'/actions/workflows/daily-collection.yml/runs')
+ url.searchParams.set('created','>='+start.toISOString().replace('.000Z','Z'))
+ url.searchParams.set('per_page','100')
+ const r=await fetch(url,{headers:{Authorization:'Bearer '+process.env.GH_TOKEN},signal:AbortSignal.timeout(15000)})
+ if(!r.ok)throw Error('Budget check HTTP '+r.status)
+ const {total_count,workflow_runs}=await r.json()
+ console.log('Monthly workflow runs including overlap:',total_count)
+ return total_count<=50&&workflow_runs.some(run=>String(run.id)===process.env.GITHUB_RUN_ID)
+}
 async function collect(k){
  const days={},seen=new Set()
- for(let start=1;start<=901;start+=100){
+ for(let start=1;start<=901&&remaining>0;start+=100){
+ remaining--
  const r=await fetch('https://naverapihub.apigw.ntruss.com/search/v1/news?sort=date&display=100&start='+start+'&query='+encodeURIComponent(k),{headers:{'X-NCP-APIGW-API-KEY-ID':id,'X-NCP-APIGW-API-KEY':secret},signal:AbortSignal.timeout(10000)})
  if(!r.ok)throw Error(String(r.status))
  const {items}=await r.json()
@@ -23,7 +41,9 @@ async function collect(k){
 }
 async function build(){
  const feed={}
+ const allowed=await withinBudget().catch(e=>{console.warn('::warning::'+e.message);return false})
  for(const [,k] of newsSettings.keywords){
+ if(!allowed){feed[k]={error:'뉴스 호출 한도 보호 또는 재실행으로 조회 생략'};continue}
  if(!id||!secret){feed[k]={error:'뉴스 API 미설정'};continue}
  try{
  const days=await collect(k)

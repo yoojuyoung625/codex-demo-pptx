@@ -36,7 +36,32 @@ for record in store.records():
 automation_start = date.fromisoformat(settings.get("COLLECTION_START_DATE", "2026-09-01"))
 start_date = max(automation_start, target_date - timedelta(days=30))
 
-client = NaverClient(settings)
+class DailyClient(NaverClient):
+    def datalab(self, keywords, start, end):
+        data = super().datalab(keywords, start, end)
+        self.unavailable = set()
+        day = date.fromisoformat(end)
+        if day >= target_date:
+            return data
+        before = (day - timedelta(days=1)).isoformat()
+        after = (day + timedelta(days=1)).isoformat()
+        for keyword in keywords:
+            rows = data.get(keyword, [])
+            if any(r.get("period") == end for r in rows):
+                continue
+            # Recheck one keyword in a wider window. Never combine ratios from separate requests.
+            extra = super().datalab([keyword], start, after).get(keyword, [])
+            valid = {r["period"] for r in extra if r.get("period") and r.get("ratio") is not None}
+            if end in valid:
+                data[keyword] = [r for r in extra if start <= r["period"] <= end]
+            elif (any(r.get("period") == before and r.get("ratio") is not None for r in rows)
+                  and {before, after} <= valid and not any(r.get("period") == end for r in extra)):
+                self.unavailable.add(keyword)
+        return data
+
+
+client = DailyClient(settings)
+unavailable = []
 any_failed = False
 jobs = []
 dates = [target_date] + [start_date + timedelta(days=i) for i in range((target_date - start_date).days)]
@@ -58,6 +83,16 @@ for current in dates:
         for row in rows:
             if row.get("status") == "FINAL":
                 row["calculationMode"] = "BACKFILL_CURRENT_SNAPSHOT"
+    # Only isolated, twice-confirmed gaps are pending. Actual errors still fail the run.
+    pending = [r for r in rows if r["keyword"] in client.unavailable
+               and r.get("error", "").startswith("DataLab ")]
+    for row in pending:
+        label = day + " · " + row["keyword"]
+        unavailable.append(label)
+        print("::warning::DataLab 지수 미제공 (앞뒤 일자 확인, 31일 조회 기간 내 재시도): " + label)
+    rows = [r for r in rows if r not in pending]
+    if not rows:
+        continue
     store.upsert_records(rows)
     final_by_date.setdefault(day, set()).update(row["keyword"] for row in rows if row.get("status") == "FINAL")
     final_count = sum(row["status"] == "FINAL" for row in rows)
@@ -73,7 +108,12 @@ for current in dates:
             print(json.dumps({"targetDate": day, "keyword": row.get("keyword"), "error": row.get("error")}, ensure_ascii=False))
     time.sleep(2)
 
-if not jobs:
+if unavailable and settings.get("GITHUB_STEP_SUMMARY"):
+    with open(settings["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+        print("### DataLab 지수 미제공 · 0으로 대체하지 않음", file=summary)
+        for label in unavailable:
+            print("- " + label, file=summary)
+if not jobs and not unavailable and not any_failed:
     print(json.dumps({"status": "SKIPPED", "targetDate": target, "message": "전일까지 모두 확정됨"}, ensure_ascii=False))
 if any_failed:
     raise SystemExit(1)

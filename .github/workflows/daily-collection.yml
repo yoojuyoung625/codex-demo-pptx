@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -73,6 +74,20 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: news-source
+          sparse-checkout: |
+            news
+          persist-credentials: false
+      - name: Add Naver News to daily dashboard
+        continue-on-error: true
+        run: node news-source/news/dashboard.cjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAVER_NEWS_CLIENT_ID: ${{ secrets.NAVER_NEWS_CLIENT_ID }}
+          NAVER_NEWS_CLIENT_SECRET: ${{ secrets.NAVER_NEWS_CLIENT_SECRET }}
       - name: Prepare advertiser site
         run: cp public/advertiser.html public/index.html
       - uses: actions/configure-pages@v5

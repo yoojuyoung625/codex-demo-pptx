@@ -55,7 +55,7 @@ jobs:
             printf '누락된 GitHub Actions Secret: %s\n' "${missing[*]}"
             exit 1
           fi
-      - name: Collect missing dates through yesterday
+      - name: Collect missing dates and recheck isolated DataLab gaps
         id: collection
         continue-on-error: true
         run: python scripts/collect_daily.py

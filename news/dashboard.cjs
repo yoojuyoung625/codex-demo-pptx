@@ -1,5 +1,5 @@
-// GitHub에서 keywords와 threshold(0, 10, 20, 30, 50)를 수정하세요.
-const newsSettings={keywords:[['nonbrand','자동차보험'],['brand','삼성화재']],threshold:20}
+// GitHub에서 keywords와 threshold(0, 5, 10, 20, 30, 50)를 수정하세요.
+const newsSettings={keywords:[['nonbrand','자동차보험'],['brand','삼성화재']],threshold:5}
 const fs=require('node:fs')
 const id=process.env.NAVER_NEWS_CLIENT_ID,secret=process.env.NAVER_NEWS_CLIENT_SECRET
 function clean(s){return s.replace(/<[^>]*>/g,'').replaceAll('&quot;','"').replaceAll('&amp;','&').replaceAll('&lt;','<').replaceAll('&gt;','>')}
@@ -32,7 +32,7 @@ async function build(){
  }catch(e){console.warn('::warning::News request failed',k);feed[k]={error:'뉴스 갱신 실패'}}
  }
  const path='public/advertiser.html'
- const panel="<section class=\"panel\" style=\"padding:22px;margin:16px 0;line-height:1.65\">\n<h2 class=\"panel-title\">급등락 날짜별 뉴스</h2>\n<div style=\"font-size:14px;color:#475569\">검색 뉴스 · 매일 배포 시 갱신　|　전주 같은 요일 대비\n<select id=\"newsLimit\" style=\"padding:5px\"><option>20</option><option>10</option><option>30</option><option>50</option><option>0</option></select>% 이상 변동　·　최근 조회 범위 밖은 당일 검색 링크 이용 · 비교값이 없거나 전주가 0인 날 제외</div>\n<div id=\"newsDates\" style=\"display:flex;gap:8px;flex-wrap:wrap;margin:14px 0\"></div>\n<div id=\"newsReport\" style=\"font-size:14px;overflow-wrap:anywhere\"></div>\n</section>"
+ const panel="<section class=\"panel\" style=\"padding:22px;margin:16px 0;line-height:1.65\">\n<h2 class=\"panel-title\">급등락 날짜별 뉴스</h2>\n<div style=\"font-size:14px;color:#475569\">검색 뉴스 · 매일 배포 시 갱신　|　전주 같은 요일 대비\n<select id=\"newsLimit\" style=\"padding:5px\"><option>5</option><option>10</option><option>20</option><option>30</option><option>50</option><option>0</option></select>% 이상 변동　·　최근 조회 범위 밖은 당일 검색 링크 이용 · 비교값이 없거나 전주가 0인 날 제외</div>\n<div id=\"newsDates\" style=\"display:flex;gap:8px;flex-wrap:wrap;margin:14px 0\"></div>\n<div id=\"newsReport\" style=\"font-size:14px;overflow-wrap:anywhere\"></div>\n</section>"
  const ui='const showNews='+ (function showNews(week){
  const {newsSettings,feed}=JSON.parse(document.getElementById('newsPayload').textContent)
  const bar=$('#newsDates'),box=$('#newsReport'),limit=$('#newsLimit')
